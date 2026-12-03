@@ -12,15 +12,17 @@ st.write(
 name_on_order = st.text_input("Name on Smoothie:")
 st.write("The name on your Smoothie will be:", name_on_order)
 
-from snowflake.snowpark.functions import col
+conn = st.connection("snowflake")
+session = conn.session()
 
-session = get_active_session()
-my_dataframe = session.table("smoothies.public.fruit_options").select(col("FRUIT_NAME"))
+my_dataframe = session.table("smoothies.public.fruit_options").select(col("FRUIT_NAME")).collect()
+fruit_options = [row["FRUIT_NAME"] for row in my_dataframe]
+
 # st.dataframe(data=my_dataframe, use_container_width=True)
 
 ingredients = st.multiselect(
     "Choose up to 5 ingredients:"
-    , my_dataframe
+    , fruit_options
     , max_selections=5
 )
 
