@@ -17,7 +17,11 @@ st.write("The name on your Smoothie will be:", name_on_order)
 conn = st.connection("snowflake")
 session = conn.session()
 
-my_dataframe = session.table("smoothies.public.fruit_options").select(col("FRUIT_NAME")).collect()
+my_dataframe = session.table("smoothies.public.fruit_options").select(
+    col("FRUIT_NAME"),
+    col("SEARCH_ON")
+).collect()
+
 fruit_options = [row["FRUIT_NAME"] for row in my_dataframe]
 
 ingredients = st.multiselect(
@@ -30,24 +34,31 @@ if ingredients:
     st.write(ingredients)
 
     ingredients_string = ""
+    fruit_data = []
 
     for fruit_chosen in ingredients:
         ingredients_string += fruit_chosen
 
-        # Get nutritional information from SmoothieFroot API
-        smoothiefroot_response = requests.get(
-            "https://my.smoothiefroot.com/api/fruit/" + fruit_chosen
+        # Find the API search name for the selected fruit
+        search_name = next(
+            row["SEARCH_ON"]
+            for row in my_dataframe
+            if row["FRUIT_NAME"] == fruit_chosen
         )
 
-        # Display API response
-        st.text(smoothiefroot_response.json())
+        # Call the SmoothieFroot API
+        smoothiefroot_response = requests.get(
+            "https://my.smoothiefroot.com/api/fruit/" + search_name
+        )
 
-    st.write(ingredients_string)
+        fruit_data.append(smoothiefroot_response.json())
 
-    # Convert API data to DataFrame
-    sf_df = pd.DataFrame(smoothiefroot_response.json(), index=[0])
+    # Create the SmoothieFroot DataFrame
+    sf_df = pd.DataFrame(fruit_data)
 
     st.dataframe(data=sf_df, use_container_width=True)
+
+    st.write(ingredients_string)
 
     my_insert_stmt = """ insert into smoothies.public.orders(ingredients, name_on_order)
                     values ('""" + ingredients_string + """', '""" + name_on_order + """')"""
