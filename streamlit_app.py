@@ -22,6 +22,8 @@ my_dataframe = session.table("smoothies.public.fruit_options").select(
     col("SEARCH_ON")
 ).collect()
 
+pd_df = pd.DataFrame(my_dataframe)
+
 fruit_options = [row["FRUIT_NAME"] for row in my_dataframe]
 
 ingredients = st.multiselect(
@@ -34,29 +36,22 @@ if ingredients:
     st.write(ingredients)
 
     ingredients_string = ""
-    fruit_data = []
 
     for fruit_chosen in ingredients:
         ingredients_string += fruit_chosen
 
-        # Find the API search name for the selected fruit
-        search_name = next(
-            row["SEARCH_ON"]
-            for row in my_dataframe
-            if row["FRUIT_NAME"] == fruit_chosen
-        )
+        search_on = pd_df.loc[
+            pd_df['FRUIT_NAME'] == fruit_chosen,
+            'SEARCH_ON'
+        ].iloc[0]
 
-        # Call the SmoothieFroot API
+        st.write('The search value for ', fruit_chosen, ' is ', search_on, '.')
+
         smoothiefroot_response = requests.get(
-            "https://my.smoothiefroot.com/api/fruit/" + search_name
+            "https://my.smoothiefroot.com/api/fruit/" + search_on
         )
 
-        fruit_data.append(smoothiefroot_response.json())
-
-    # Create the SmoothieFroot DataFrame
-    sf_df = pd.DataFrame(fruit_data)
-
-    st.dataframe(data=sf_df, use_container_width=True)
+        st.text(smoothiefroot_response.json())
 
     st.write(ingredients_string)
 
