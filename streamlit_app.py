@@ -20,8 +20,6 @@ session = conn.session()
 my_dataframe = session.table("smoothies.public.fruit_options").select(col("FRUIT_NAME")).collect()
 fruit_options = [row["FRUIT_NAME"] for row in my_dataframe]
 
-# st.dataframe(data=my_dataframe, use_container_width=True)
-
 ingredients = st.multiselect(
     "Choose up to 5 ingredients:",
     fruit_options,
@@ -30,14 +28,26 @@ ingredients = st.multiselect(
 
 if ingredients:
     st.write(ingredients)
-    st.text(ingredients)
 
     ingredients_string = ""
 
     for fruit_chosen in ingredients:
         ingredients_string += fruit_chosen
 
+        # Get nutritional information from SmoothieFroot API
+        smoothiefroot_response = requests.get(
+            "https://my.smoothiefroot.com/api/fruit/" + fruit_chosen
+        )
+
+        # Display API response
+        st.text(smoothiefroot_response.json())
+
     st.write(ingredients_string)
+
+    # Convert API data to DataFrame
+    sf_df = pd.DataFrame(smoothiefroot_response.json(), index=[0])
+
+    st.dataframe(data=sf_df, use_container_width=True)
 
     my_insert_stmt = """ insert into smoothies.public.orders(ingredients, name_on_order)
                     values ('""" + ingredients_string + """', '""" + name_on_order + """')"""
@@ -49,14 +59,3 @@ if ingredients:
     if submitted:
         session.sql(my_insert_stmt).collect()
         st.success('Your Smoothie is ordered, ' + name_on_order + '!', icon="✅")
-
-# Call the SmoothieFroot API
-smoothiefroot_response = requests.get(
-    "https://my.smoothiefroot.com/api/fruit/watermelon"
-)
-
-# Convert API response to DataFrame
-sf_df = pd.DataFrame(smoothiefroot_response.json())
-
-# Display the SmoothieFroot DataFrame
-st.dataframe(data=sf_df, use_container_width=True)
